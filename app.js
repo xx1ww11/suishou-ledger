@@ -4,11 +4,12 @@ const categories = [
   ['餐饮','#e67550'],['交通','#438bd1'],['购物','#9866c5'],['居家','#36a07e'],
   ['娱乐','#d65b95'],['医疗','#319eae'],['学习','#b88b37'],['其他','#79838f']
 ];
+const kittyColors = ['#dc779c','#a78acb','#d65791','#e7a58e','#aa72ad','#85a3c4','#d4a64e','#a2959e'];
 const themes = [
   ['黑白','#242424','#e8e8e8'],['青绿','#16765f','#e2f2ec'],['海蓝','#2863bd','#e4edff'],
   ['紫罗兰','#754bb9','#f0e8ff'],['暖橙','#bd571f','#ffebdc']
 ];
-const appearances = [['light','白色'],['dark','黑色'],['system','跟随系统']];
+const appearances = [['light','白色'],['dark','黑色'],['system','跟随系统'],['kitty','粉色 Hello Kitty']];
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 function normalizeData(obj) {
   const legacy = !obj.appearance;
@@ -59,7 +60,10 @@ function title(d,p) {
 }
 const money = cents => '¥' + (cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const sum = items => items.reduce((n,e) => n+e.cents,0);
-const color = name => categories.find(c => c[0] === name)[1];
+const color = name => {
+  const index = categories.findIndex(c => c[0] === name);
+  return data.appearance === 'kitty' ? kittyColors[index] : categories[index][1];
+};
 function parseMoney(s) {
   s = s.trim();
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(s)) return null;
@@ -109,7 +113,7 @@ function applyTheme() {
   document.documentElement.dataset.mode = mode;
   document.documentElement.style.setProperty('--accent',t[1]);
   document.documentElement.style.setProperty('--soft',t[2]);
-  document.querySelector('meta[name="theme-color"]').content = mode === 'dark' ? '#111111' : '#ffffff';
+  document.querySelector('meta[name="theme-color"]').content = mode === 'dark' ? '#111111' : mode === 'kitty' ? '#fff3f8' : '#ffffff';
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = mode === 'dark' ? 'black' : 'default';
 }
 systemDark.addEventListener('change',() => { if (data.appearance === 'system') applyTheme(); });
@@ -148,7 +152,7 @@ function renderStats() {
   $('stat-title').textContent = title(statMonth,'month'); $('stat-total').textContent = money(total);
   const area = $('chart-area'); area.replaceChildren();
   if (!total) { area.append(el('p','empty','本月暂无支出。')); return; }
-  const totals = categories.map(([name,c]) => ({name,c,cents:sum(items.filter(e => e.category === name))}))
+  const totals = categories.map(([name]) => ({name,c:color(name),cents:sum(items.filter(e => e.category === name))}))
     .filter(x => x.cents > 0).sort((a,b) => b.cents-a.cents);
   let pos = 0;
   const parts = totals.map(x => { const from = pos; pos += x.cents/total*100; return `${x.c} ${from}% ${pos}%`; });
@@ -166,6 +170,7 @@ function renderStats() {
 }
 function renderSettings() {
   const modes = $('appearances'); modes.replaceChildren();
+  $('theme-card').hidden = data.appearance === 'kitty';
   appearances.forEach(([id,name]) => {
     const b = el('button','',name); b.type = 'button';
     b.setAttribute('aria-pressed',data.appearance === id);

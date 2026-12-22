@@ -2,7 +2,7 @@
   color-scheme: light;
   --accent:#242424; --soft:#e8e8e8; --bg:#fff; --card:#fff;
   --ink:#202124; --muted:#66686d; --line:#e3e3e5; --field:#f5f5f6;
-  --link:var(--ink); --selection:var(--accent); --action:#222; --action-ink:#fff;
+  --link:var(--ink); --selection:var(--accent); --selected-bg:var(--soft); --action:#222; --action-ink:#fff;
   --hero:#f5f5f6; --shadow:0 2px 9px rgba(0,0,0,.035);
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
   font-size:16px;
@@ -76,9 +76,12 @@ legend { padding:0 }
   min-height:42px; padding:8px 4px; font-size:15px;
 }
 .categories button[aria-pressed=true],.themes button[aria-pressed=true],.segments button[aria-pressed=true] {
-  border-color:var(--selection); background:var(--soft); color:var(--ink); font-weight:650;
+  border-color:var(--selection); background:var(--selected-bg); color:var(--ink); font-weight:650;
 }
 .themes { grid-template-columns:repeat(5,minmax(0,1fr)) }
+#appearances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#appearances button { min-height:42px }
+.kitty-mark,.kitty-friend,.kitty-bow { display:none }
 .note-wrap { margin:12px 0 0; color:var(--muted) }
 summary { cursor:pointer; padding:10px 0; font-size:14px }
 summary span { float:right }
@@ -159,6 +162,27 @@ dialog::backdrop { background:rgba(0,0,0,.38) }
 :root[data-mode=dark] .segments button[aria-pressed=true] { background:#343436; color:var(--ink) }
 :root[data-mode=dark] .error { color:#ffb4ab; background:#412323 }
 :root[data-mode=dark] .danger { color:#ff9c94 }
+:root[data-mode=kitty] {
+  color-scheme:light; --bg:#fff7fa; --card:#fff; --ink:#392b34;
+  --muted:#785e6d; --line:#efd6e2; --field:#fff4f8; --hero:#fce7f1;
+  --link:#98305e; --selection:#c14c80; --selected-bg:#fce2ee;
+  --action:#a83568; --action-ink:#fff; --shadow:0 3px 12px rgba(160,65,105,.07);
+}
+:root[data-mode=kitty] .brand-mark { background:transparent; border-radius:0; width:46px; height:42px }
+:root[data-mode=kitty] .brand-text { display:none }
+:root[data-mode=kitty] .kitty-mark { display:block; width:46px; height:42px }
+:root[data-mode=kitty] .kitty-friend {
+  display:block; position:absolute; right:12px; top:10px; width:70px; height:62px; pointer-events:none;
+}
+:root[data-mode=kitty] .today-summary { padding-right:88px; background:linear-gradient(120deg,#fff1f7,var(--hero)) }
+:root[data-mode=kitty] .today-summary strong,
+:root[data-mode=kitty] .today-summary small { grid-column:1 / -1 }
+:root[data-mode=kitty] .kitty-bow { display:inline-block; width:24px; height:15px; vertical-align:middle; margin-left:4px }
+:root[data-mode=kitty] .brand-name,
+:root[data-mode=kitty] .today-caption { color:var(--muted) }
+:root[data-mode=kitty] .card,
+:root[data-mode=kitty] .today-summary { border-radius:21px }
+:root[data-mode=kitty] nav button[aria-current=page] { color:var(--link) }
 @media (max-width:360px) {
   .shell { padding-left:12px; padding-right:12px }
   .card,.summary,.chart-card { padding:13px }
