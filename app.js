@@ -5,11 +5,18 @@ const categories = [
   ['娱乐','#d65b95'],['医疗','#319eae'],['学习','#b88b37'],['其他','#79838f']
 ];
 const themes = [
-  ['青绿','#16765f','#e2f2ec'],['海蓝','#2863bd','#e4edff'],
+  ['黑白','#242424','#e8e8e8'],['青绿','#16765f','#e2f2ec'],['海蓝','#2863bd','#e4edff'],
   ['紫罗兰','#754bb9','#f0e8ff'],['暖橙','#bd571f','#ffebdc']
 ];
+const appearances = [['light','白色'],['dark','黑色'],['system','跟随系统']];
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function normalizeData(obj) {
+  const legacy = !obj.appearance;
+  return {...obj, appearance:obj.appearance || 'light',
+    theme:legacy && obj.theme === '青绿' ? '黑白' : obj.theme, templates:obj.templates || []};
+}
 const key = 'suishou-ledger-v1:' + new URL('.', location.href).pathname;
-let data = {version:1, theme:'青绿', expenses:[], templates:[]};
+let data = {version:1, theme:'黑白', appearance:'light', expenses:[], templates:[]};
 let writable = true, tab = 'ledger', period = 'month';
 let anchor = new Date(), statMonth = new Date(), editing = null, chosen = null;
 let quickCategory = null, editingTemplate = null;
@@ -62,6 +69,7 @@ function parseMoney(s) {
 }
 function validData(obj) {
   if (!obj || obj.version !== 1 || !themes.some(t => t[0] === obj.theme) || !Array.isArray(obj.expenses)) return false;
+  if (obj.appearance !== undefined && !appearances.some(a => a[0] === obj.appearance)) return false;
   const ids = new Set();
   const expensesValid = obj.expenses.every(e => {
     if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) ||
@@ -92,15 +100,19 @@ try {
   if (saved !== null) {
     const parsed = JSON.parse(saved);
     if (!validData(parsed)) throw new Error('invalid');
-    data = {...parsed, templates:parsed.templates || []};
+    data = normalizeData(parsed);
   }
 } catch (_) { writable = false; error('无法读取本地账单，已暂停写入以保护原数据。'); }
 function applyTheme() {
   const t = themes.find(x => x[0] === data.theme);
+  const mode = data.appearance === 'system' ? (systemDark.matches ? 'dark' : 'light') : data.appearance;
+  document.documentElement.dataset.mode = mode;
   document.documentElement.style.setProperty('--accent',t[1]);
   document.documentElement.style.setProperty('--soft',t[2]);
-  document.querySelector('meta[name="theme-color"]').content = t[1];
+  document.querySelector('meta[name="theme-color"]').content = mode === 'dark' ? '#111111' : '#ffffff';
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = mode === 'dark' ? 'black' : 'default';
 }
+systemDark.addEventListener('change',() => { if (data.appearance === 'system') applyTheme(); });
 function inPeriod(d,p) {
   const lo = dateKey(startOf(d,p)), hi = dateKey(shift(d,p,1));
   return data.expenses.filter(e => e.date >= lo && e.date < hi);
@@ -153,6 +165,12 @@ function renderStats() {
   area.append(card);
 }
 function renderSettings() {
+  const modes = $('appearances'); modes.replaceChildren();
+  appearances.forEach(([id,name]) => {
+    const b = el('button','',name); b.type = 'button';
+    b.setAttribute('aria-pressed',data.appearance === id);
+    b.onclick = () => commit({...data,appearance:id}); modes.append(b);
+  });
   const area = $('themes'); area.replaceChildren();
   themes.forEach(([name,c]) => {
     const b = el('button','',name), dot = el('span','theme-dot'); dot.style.background = c;
@@ -385,7 +403,7 @@ $('file').addEventListener('change',async () => {
   try {
     const next = JSON.parse(await file.text());
     if (!validData(next)) throw new Error('invalid');
-    if (confirm('恢复备份将替换当前账单、常用账单和主题。是否继续？')) commit({...next,templates:next.templates || []});
+    if (confirm('恢复备份将替换当前账单、常用账单和外观设置。是否继续？')) commit(normalizeData(next));
   } catch (_) { error('备份格式不正确，请选择随手账导出的 JSON 文件。'); }
 });
 renderQuickCategories();
