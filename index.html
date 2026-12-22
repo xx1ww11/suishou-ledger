@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16765f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <title>随手账</title>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header><div class="shell"><h1 id="page-title">账本</h1><button id="add" class="primary">＋ 记一笔</button></div></header>
+  <main class="shell">
+    <p id="error" class="error" role="alert" hidden></p>
+    <section id="ledger">
+      <div class="segments" id="periods" aria-label="统计周期">
+        <button data-period="week">周</button><button data-period="month">月</button><button data-period="year">年</button>
+      </div>
+      <div class="stepper"><button id="prev" aria-label="上一期">‹</button><strong id="period-title"></strong><button id="next" aria-label="下一期">›</button></div>
+      <div class="summary"><span>本期支出</span><div id="total" class="total">¥0.00</div><small id="count"></small></div>
+      <button id="today" class="text-button">回到今天</button>
+      <div id="days"></div>
+    </section>
+    <section id="statistics" hidden>
+      <div class="stepper"><button id="stat-prev" aria-label="上个月">‹</button><strong id="stat-title"></strong><button id="stat-next" aria-label="下个月">›</button></div>
+      <div class="summary"><span>月度支出</span><div id="stat-total" class="total"></div></div>
+      <div id="chart-area"></div>
+    </section>
+    <section id="settings" hidden>
+      <div class="card"><h2>主题颜色</h2><div id="themes" class="themes"></div></div>
+      <div class="card"><h2>本地备份</h2><p class="muted">账单保存在当前浏览器的本地存储中。清除网站数据可能导致账单丢失，请定期备份。</p>
+        <div class="actions"><button id="export">导出备份</button><button id="import">恢复备份</button></div>
+        <input id="file" type="file" accept="application/json,.json" hidden>
+      </div>
+      <div class="card"><h2>账本设置</h2><p>币种　人民币 ¥</p><p class="muted">账单只保存在本机，不会上传。</p><p id="offline-status" class="muted" role="status">正在准备离线使用…</p></div>
+    </section>
+  </main>
+  <nav aria-label="主导航"><div class="shell nav-inner">
+    <button data-tab="ledger"><span>▤</span>账本</button>
+    <button data-tab="statistics"><span>◔</span>统计</button>
+    <button data-tab="settings"><span>⚙</span>设置</button>
+  </div></nav>
+  <dialog id="editor">
+    <form id="expense-form">
+      <div class="dialog-head"><button type="button" id="cancel" class="text-button">取消</button><strong id="editor-title">记一笔</strong><button type="submit" class="text-button">保存</button></div>
+      <label for="amount">金额（人民币）</label>
+      <input id="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" required>
+      <fieldset><legend>分类</legend><div id="categories" class="categories"></div></fieldset>
+      <label for="note">备注</label><textarea id="note" rows="2" maxlength="500" placeholder="选填"></textarea>
+      <details><summary>日期 <span id="date-label"></span></summary><input id="date" type="date" required aria-label="账单日期"></details>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <button id="delete" type="button" class="danger" hidden>删除这笔账单</button>
+    </form>
+  </dialog>
+</body>
+</html>
