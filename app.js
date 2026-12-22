@@ -9,9 +9,11 @@ const themes = [
   ['紫罗兰','#754bb9','#f0e8ff'],['暖橙','#bd571f','#ffebdc']
 ];
 const key = 'suishou-ledger-v1:' + new URL('.', location.href).pathname;
-let data = {version:1, theme:'青绿', expenses:[]};
+let data = {version:1, theme:'青绿', expenses:[], templates:[]};
 let writable = true, tab = 'ledger', period = 'month';
-let anchor = new Date(), statMonth = new Date(), editing = null, chosen = '餐饮';
+let anchor = new Date(), statMonth = new Date(), editing = null, chosen = null;
+let quickCategory = null, editingTemplate = null;
+const newId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2);
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -61,11 +63,20 @@ function parseMoney(s) {
 function validData(obj) {
   if (!obj || obj.version !== 1 || !themes.some(t => t[0] === obj.theme) || !Array.isArray(obj.expenses)) return false;
   const ids = new Set();
-  return obj.expenses.every(e => {
+  const expensesValid = obj.expenses.every(e => {
     if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) ||
         !Number.isSafeInteger(e.cents) || e.cents <= 0 || e.cents > 9999999999 ||
         !categories.some(c => c[0] === e.category) || typeof e.note !== 'string' || e.note.length > 500 || !parseDate(e.date)) return false;
     ids.add(e.id); return true;
+  });
+  if (!expensesValid || (obj.templates !== undefined && !Array.isArray(obj.templates))) return false;
+  const templateIds = new Set();
+  return (obj.templates || []).every(t => {
+    if (!t || typeof t.id !== 'string' || !t.id || templateIds.has(t.id) ||
+        typeof t.name !== 'string' || !t.name.trim() || t.name.length > 30 ||
+        !Number.isSafeInteger(t.cents) || t.cents <= 0 || t.cents > 9999999999 ||
+        !categories.some(c => c[0] === t.category) || typeof t.note !== 'string' || t.note.length > 500) return false;
+    templateIds.add(t.id); return true;
   });
 }
 function error(message) { $('error').textContent = message; $('error').hidden = false; }
@@ -81,7 +92,7 @@ try {
   if (saved !== null) {
     const parsed = JSON.parse(saved);
     if (!validData(parsed)) throw new Error('invalid');
-    data = parsed;
+    data = {...parsed, templates:parsed.templates || []};
   }
 } catch (_) { writable = false; error('无法读取本地账单，已暂停写入以保护原数据。'); }
 function applyTheme() {
@@ -148,6 +159,81 @@ function renderSettings() {
     b.prepend(dot); b.setAttribute('aria-pressed',data.theme === name);
     b.addEventListener('click',() => commit({...data,theme:name})); area.append(b);
   });
+  const list = $('manage-templates'); list.replaceChildren();
+  if (!data.templates.length) list.append(el('p','muted compact','还没有常用账单。'));
+  data.templates.forEach(t => {
+    const b = el('button','expense');
+    b.append(el('span','description',t.name + ' · ' + t.category),el('span','value',money(t.cents)),el('span','muted','编辑 ›'));
+    b.onclick = () => openTemplate(t);
+    list.append(b);
+  });
+}
+function recentEntries() {
+  return data.expenses.map((e,i) => ({e,i})).sort((a,b) => b.e.date.localeCompare(a.e.date) || b.i-a.i).map(x => x.e);
+}
+function renderQuickCategories() {
+  const box = $('quick-categories'); box.replaceChildren();
+  categories.forEach(([name]) => {
+    const b = el('button','',name); b.type = 'button';
+    b.setAttribute('aria-pressed',quickCategory === name);
+    b.onclick = () => { quickCategory = name; renderQuickCategories(); };
+    box.append(b);
+  });
+}
+function fillQuick(item) {
+  $('quick-amount').value = (item.cents/100).toFixed(2);
+  $('quick-note').value = item.note;
+  quickCategory = item.category; renderQuickCategories();
+  $('quick-suggestions').hidden = true; $('quick-error').hidden = true;
+  updateAdjust();
+  $('quick-amount').focus(); $('quick-amount').select();
+}
+function renderQuickChoices() {
+  const templates = $('quick-templates'); templates.replaceChildren();
+  $('quick-templates-wrap').hidden = !data.templates.length;
+  data.templates.forEach(t => {
+    const b = el('button','chip',t.name + ' · ' + money(t.cents)); b.type = 'button';
+    b.onclick = () => fillQuick(t); templates.append(b);
+  });
+  const recent = $('recent'); recent.replaceChildren();
+  const seen = new Set();
+  const items = recentEntries().filter(e => {
+    const k = e.category + '\u0000' + e.note;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  }).slice(0,3);
+  $('recent-wrap').hidden = !items.length;
+  items.forEach(e => {
+    const b = el('button','chip',(e.note || e.category) + ' · ' + money(e.cents)); b.type = 'button';
+    b.onclick = () => fillQuick(e); recent.append(b);
+  });
+}
+function renderToday() {
+  const today = data.expenses.filter(e => e.date === dateKey(new Date()));
+  $('today-total').textContent = money(sum(today));
+  $('today-count').textContent = '共 ' + today.length + ' 笔';
+}
+function wireSuggestions(inputId,boxId) {
+  const input = $(inputId), box = $(boxId);
+  function show() {
+    const query = input.value.trim().toLocaleLowerCase();
+    box.replaceChildren();
+    if (!query) { box.hidden = true; return; }
+    const seen = new Set();
+    const notes = recentEntries().map(e => e.note).filter(n => {
+      if (!n || n.toLocaleLowerCase() === query || !n.toLocaleLowerCase().includes(query) || seen.has(n)) return false;
+      seen.add(n); return true;
+    }).slice(0,5);
+    notes.forEach(note => {
+      const b = el('button','chip',note); b.type = 'button';
+      b.onpointerdown = event => event.preventDefault();
+      b.onclick = () => { input.value = note; box.hidden = true; input.blur(); };
+      box.append(b);
+    });
+    box.hidden = !notes.length;
+  }
+  input.addEventListener('input',show); input.addEventListener('focus',show);
+  input.addEventListener('blur',() => setTimeout(() => { box.hidden = true; },150));
 }
 function render() {
   applyTheme();
@@ -157,7 +243,7 @@ function render() {
   document.querySelectorAll('[data-tab]').forEach(b => {
     if (b.dataset.tab === tab) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
-  renderLedger(); renderStats(); renderSettings();
+  renderLedger(); renderStats(); renderSettings(); renderToday(); renderQuickChoices();
 }
 function renderCategories() {
   const box = $('categories'); box.replaceChildren();
@@ -166,8 +252,85 @@ function renderCategories() {
     b.addEventListener('click',() => { chosen = name; renderCategories(); }); box.append(b);
   });
 }
+function quickDraft() {
+  $('quick-error').className = 'error';
+  const cents = parseMoney($('quick-amount').value);
+  if (!cents || !quickCategory) {
+    $('quick-error').textContent = '请填写有效金额并选择分类。';
+    $('quick-error').hidden = false; return null;
+  }
+  $('quick-error').hidden = true;
+  return {cents, category:quickCategory, note:$('quick-note').value.trim()};
+}
+$('quick-form').addEventListener('submit',event => {
+  event.preventDefault();
+  const draft = quickDraft(); if (!draft) return;
+  const today = dateKey(new Date());
+  if (commit({...data,expenses:[...data.expenses,{...draft,id:newId(),date:today}]})) {
+    $('quick-form').reset(); quickCategory = null; renderQuickCategories();
+    updateAdjust();
+    $('quick-suggestions').hidden = true;
+    anchor = parseDate(today); renderLedger();
+    $('quick-error').textContent = '已保存今天的账单。';
+    $('quick-error').className = 'saved'; $('quick-error').hidden = false;
+    setTimeout(() => { if ($('quick-error').className === 'saved') $('quick-error').hidden = true; },2000);
+  }
+});
+$('save-template').onclick = () => {
+  const draft = quickDraft(); if (draft) openTemplate(null,draft);
+};
+function openTemplate(template = null,draft = null) {
+  editingTemplate = template;
+  const item = template || draft;
+  $('template-name').value = template ? template.name : item ? (item.note || item.category).slice(0,30) : '';
+  $('template-amount').value = item ? (item.cents/100).toFixed(2) : '';
+  $('template-note').value = item ? item.note : '';
+  const select = $('template-category'); select.replaceChildren();
+  const placeholder = el('option','','请选择分类'); placeholder.value = ''; select.append(placeholder);
+  categories.forEach(([name]) => { const opt = el('option','',name); opt.value = name; select.append(opt); });
+  select.value = item ? item.category : '';
+  $('template-delete').hidden = !template; $('template-error').hidden = true;
+  $('template-editor').showModal();
+}
+$('new-template').onclick = () => openTemplate();
+$('template-cancel').onclick = () => $('template-editor').close();
+$('template-form').addEventListener('submit',event => {
+  event.preventDefault();
+  const name = $('template-name').value.trim(), cents = parseMoney($('template-amount').value);
+  const category = $('template-category').value, note = $('template-note').value.trim();
+  if (!name || !cents || !category) {
+    $('template-error').textContent = '请填写名称、有效金额和分类。'; $('template-error').hidden = false; return;
+  }
+  const item = {id:editingTemplate ? editingTemplate.id : newId(),name,cents,category,note};
+  const templates = editingTemplate ? data.templates.map(t => t.id === item.id ? item : t) : [...data.templates,item];
+  if (commit({...data,templates})) $('template-editor').close();
+});
+$('template-delete').onclick = () => {
+  if (editingTemplate && confirm('确定删除这条常用账单？')) {
+    if (commit({...data,templates:data.templates.filter(t => t.id !== editingTemplate.id)})) $('template-editor').close();
+  }
+};
+wireSuggestions('quick-note','quick-suggestions');
+wireSuggestions('note','edit-suggestions');
+function updateAdjust() {
+  const cents = parseMoney($('quick-amount').value);
+  $('amount-adjust').hidden = !cents;
+  document.querySelectorAll('[data-delta]').forEach(b => {
+    const next = cents + Number(b.dataset.delta);
+    b.disabled = !cents || next <= 0 || next > 9999999999;
+  });
+}
+$('quick-amount').addEventListener('input',updateAdjust);
+document.querySelectorAll('[data-delta]').forEach(b => b.onclick = () => {
+  const cents = parseMoney($('quick-amount').value);
+  const next = cents + Number(b.dataset.delta);
+  if (cents && next > 0 && next <= 9999999999) {
+    $('quick-amount').value = (next/100).toFixed(2); updateAdjust();
+  }
+});
+document.addEventListener('visibilitychange',() => { if (!document.hidden) renderToday(); });
 function openEditor(expense = null) {
-  editing = expense; chosen = expense ? expense.category : '餐饮';
+  editing = expense; chosen = expense ? expense.category : null;
   $('editor-title').textContent = expense ? '编辑账单' : '记一笔';
   $('amount').value = expense ? `${Math.floor(expense.cents/100)}.${String(expense.cents%100).padStart(2,'0')}` : '';
   $('note').value = expense ? expense.note : '';
@@ -181,10 +344,10 @@ function openEditor(expense = null) {
 $('expense-form').addEventListener('submit',event => {
   event.preventDefault();
   const cents = parseMoney($('amount').value), date = $('date').value;
-  if (!cents || !parseDate(date)) {
-    $('form-error').textContent = '请输入大于 0、最多两位小数的金额和有效日期。'; $('form-error').hidden = false; return;
+  if (!cents || !chosen || !parseDate(date)) {
+    $('form-error').textContent = '请填写有效金额、选择分类并确认日期。'; $('form-error').hidden = false; return;
   }
-  const id = editing ? editing.id : (crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2));
+  const id = editing ? editing.id : newId();
   const item = {id,cents,category:chosen,note:$('note').value.trim(),date};
   const expenses = editing ? data.expenses.map(e => e.id === id ? item : e) : [...data.expenses,item];
   if (commit({...data,expenses})) { anchor = parseDate(date); renderLedger(); $('editor').close(); }
@@ -198,7 +361,7 @@ $('delete').addEventListener('click',() => {
 });
 $('date').addEventListener('change',() => { $('date-label').textContent = $('date').value; });
 $('cancel').addEventListener('click',() => $('editor').close());
-$('add').addEventListener('click',() => openEditor());
+$('add').addEventListener('click',() => { $('quick-form').scrollIntoView({block:'start'}); $('quick-amount').focus(); });
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click',() => { tab = b.dataset.tab; render(); window.scrollTo(0,0); }));
 document.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click',() => { period = b.dataset.period; renderLedger(); }));
 $('prev').onclick = () => { anchor = shift(anchor,period,-1); renderLedger(); };
@@ -218,9 +381,10 @@ $('file').addEventListener('change',async () => {
   try {
     const next = JSON.parse(await file.text());
     if (!validData(next)) throw new Error('invalid');
-    if (confirm('恢复备份将替换当前账单和主题。是否继续？')) commit(next);
+    if (confirm('恢复备份将替换当前账单、常用账单和主题。是否继续？')) commit({...next,templates:next.templates || []});
   } catch (_) { error('备份格式不正确，请选择随手账导出的 JSON 文件。'); }
 });
+renderQuickCategories();
 render();
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('./sw.js')

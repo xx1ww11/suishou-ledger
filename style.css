@@ -49,3 +49,20 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0}
 details{margin:16px 0;color:var(--muted)}summary{cursor:pointer;padding:8px 0}summary span{float:right}details input{margin-top:8px}
 .danger{color:#c63535;padding:10px 0;font-weight:600}.error{color:#b42318;background:#fff0ee;padding:10px;border-radius:10px;overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17191c;--card:#23262a;--ink:#f0f2f4;--muted:#abb3bc;--line:#373c42}.error{color:#ffb4ab;background:#412323}}
+.today-summary{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.today-summary strong{font-size:24px;font-variant-numeric:tabular-nums}
+.today-summary small{margin-left:auto}
+.quick-card{scroll-margin-top:12px}
+.quick-card label,.quick-card legend{display:block;font-weight:600;margin:14px 0 7px}
+.quick-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}
+.quick-actions .primary{min-height:44px}
+.subhead{font-size:14px;color:var(--muted);margin:4px 0 8px}
+.chips,.adjust{display:flex;flex-wrap:wrap;gap:7px}
+.chip,.adjust button{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--accent);min-height:36px;overflow-wrap:anywhere;text-align:left}
+.adjust{margin-top:8px}.adjust button{min-width:44px;text-align:center;padding:5px 9px}
+.adjust button:disabled{opacity:.4;cursor:default}
+.suggestions{margin-top:7px}
+.saved{color:var(--accent);font-size:14px;margin:8px 0 0}
+.compact{margin:0 0 10px;font-size:14px}
+.ledger-heading{margin:20px 0 12px}
+select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}

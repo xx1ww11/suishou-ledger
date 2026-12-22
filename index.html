@@ -9,15 +9,34 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <title>随手账</title>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=2" defer></script>
 </head>
 <body>
   <header><div class="shell"><h1 id="page-title">账本</h1><button id="add" class="primary">＋ 记一笔</button></div></header>
   <main class="shell">
     <p id="error" class="error" role="alert" hidden></p>
     <section id="ledger">
+      <div class="summary today-summary"><span>今日支出</span><strong id="today-total">¥0.00</strong><small id="today-count"></small></div>
+      <form id="quick-form" class="card quick-card">
+        <h2>快捷记账</h2>
+        <div id="quick-templates-wrap" hidden><div class="subhead">常用账单</div><div id="quick-templates" class="chips"></div></div>
+        <label for="quick-amount">金额（人民币）</label>
+        <input id="quick-amount" inputmode="decimal" type="text" placeholder="¥ 0.00" autocomplete="off" required>
+        <div id="amount-adjust" class="adjust" hidden aria-label="调整金额">
+          <button type="button" data-delta="-200">−2</button><button type="button" data-delta="-100">−1</button>
+          <button type="button" data-delta="100">+1</button><button type="button" data-delta="200">+2</button>
+        </div>
+        <fieldset><legend>分类</legend><div id="quick-categories" class="categories"></div></fieldset>
+        <label for="quick-note">备注 <small>选填</small></label>
+        <input id="quick-note" maxlength="500" autocomplete="off" placeholder="例如 早餐">
+        <div id="quick-suggestions" class="chips suggestions" hidden></div>
+        <p id="quick-error" class="error" role="alert" hidden></p>
+        <div class="quick-actions"><button type="button" id="save-template" class="text-button">☆ 存为常用</button><button type="submit" class="primary">保存今天的账单</button></div>
+      </form>
+      <div id="recent-wrap" class="card" hidden><h2>最近账单再记一笔</h2><p class="muted compact">点选后可调整金额，再保存到今天。</p><div id="recent" class="chips"></div></div>
+      <h2 class="ledger-heading">账单明细</h2>
       <div class="segments" id="periods" aria-label="统计周期">
         <button data-period="week">周</button><button data-period="month">月</button><button data-period="year">年</button>
       </div>
@@ -33,6 +52,7 @@
     </section>
     <section id="settings" hidden>
       <div class="card"><h2>主题颜色</h2><div id="themes" class="themes"></div></div>
+      <div class="card"><h2>常用账单</h2><p class="muted compact">保存常买的项目。记账时可以修改金额。</p><div id="manage-templates"></div><button id="new-template" class="text-button">＋ 添加常用账单</button></div>
       <div class="card"><h2>本地备份</h2><p class="muted">账单保存在当前浏览器的本地存储中。清除网站数据可能导致账单丢失，请定期备份。</p>
         <div class="actions"><button id="export">导出备份</button><button id="import">恢复备份</button></div>
         <input id="file" type="file" accept="application/json,.json" hidden>
@@ -52,9 +72,21 @@
       <input id="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" required>
       <fieldset><legend>分类</legend><div id="categories" class="categories"></div></fieldset>
       <label for="note">备注</label><textarea id="note" rows="2" maxlength="500" placeholder="选填"></textarea>
+      <div id="edit-suggestions" class="chips suggestions" hidden></div>
       <details><summary>日期 <span id="date-label"></span></summary><input id="date" type="date" required aria-label="账单日期"></details>
       <p id="form-error" class="error" role="alert" hidden></p>
       <button id="delete" type="button" class="danger" hidden>删除这笔账单</button>
+    </form>
+  </dialog>
+  <dialog id="template-editor">
+    <form id="template-form">
+      <div class="dialog-head"><button type="button" id="template-cancel" class="text-button">取消</button><strong>常用账单</strong><button class="text-button" type="submit">保存</button></div>
+      <label for="template-name">名称</label><input id="template-name" maxlength="30" placeholder="例如 早餐" required>
+      <label for="template-amount">参考金额</label><input id="template-amount" inputmode="decimal" required placeholder="0.00">
+      <label for="template-category">分类</label><select id="template-category" required></select>
+      <label for="template-note">备注</label><input id="template-note" maxlength="500" placeholder="选填">
+      <p id="template-error" class="error" role="alert" hidden></p>
+      <button type="button" id="template-delete" class="danger" hidden>删除常用账单</button>
     </form>
   </dialog>
 </body>
