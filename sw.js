@@ -1,6 +1,6 @@
 const PREFIX = 'suishou-ledger-' + self.registration.scope;
-const CACHE = PREFIX + 'v2';
-const FILES = ['./', './index.html', './style.css?v=2', './app.js?v=2', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = PREFIX + 'v3';
+const FILES = ['./', './index.html', './style.css?v=3', './app.js?v=3', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
 });

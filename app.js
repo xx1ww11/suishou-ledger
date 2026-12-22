@@ -114,7 +114,7 @@ function renderLedger() {
   const groups = new Map();
   items.forEach(e => { if (!groups.has(e.date)) groups.set(e.date,[]); groups.get(e.date).push(e); });
   const out = $('days'); out.replaceChildren();
-  if (!items.length) { out.append(el('p','empty','暂无账单，点击右上角记一笔。')); return; }
+  if (!items.length) { out.append(el('p','empty','本期暂无账单。可以点击「补记」添加。')); return; }
   [...groups.keys()].sort().reverse().forEach(date => {
     const entries = groups.get(date), day = el('div','day'), head = el('div','day-head');
     const d = parseDate(date);
@@ -183,6 +183,7 @@ function renderQuickCategories() {
 function fillQuick(item) {
   $('quick-amount').value = (item.cents/100).toFixed(2);
   $('quick-note').value = item.note;
+  $('quick-note-wrap').open = !!item.note;
   quickCategory = item.category; renderQuickCategories();
   $('quick-suggestions').hidden = true; $('quick-error').hidden = true;
   updateAdjust();
@@ -209,7 +210,9 @@ function renderQuickChoices() {
   });
 }
 function renderToday() {
-  const today = data.expenses.filter(e => e.date === dateKey(new Date()));
+  const now = new Date();
+  const today = data.expenses.filter(e => e.date === dateKey(now));
+  $('header-date').textContent = now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'});
   $('today-total').textContent = money(sum(today));
   $('today-count').textContent = '共 ' + today.length + ' 笔';
 }
@@ -237,8 +240,8 @@ function wireSuggestions(inputId,boxId) {
 }
 function render() {
   applyTheme();
-  const titles = {ledger:'账本',statistics:'统计',settings:'设置'};
-  $('page-title').textContent = titles[tab]; $('add').hidden = tab !== 'ledger';
+  const titles = {ledger:'账本',details:'明细',statistics:'统计',settings:'设置'};
+  $('page-title').textContent = titles[tab];
   Object.keys(titles).forEach(t => { $(t).hidden = tab !== t; });
   document.querySelectorAll('[data-tab]').forEach(b => {
     if (b.dataset.tab === tab) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
@@ -268,6 +271,7 @@ $('quick-form').addEventListener('submit',event => {
   const today = dateKey(new Date());
   if (commit({...data,expenses:[...data.expenses,{...draft,id:newId(),date:today}]})) {
     $('quick-form').reset(); quickCategory = null; renderQuickCategories();
+    $('quick-note-wrap').open = false;
     updateAdjust();
     $('quick-suggestions').hidden = true;
     anchor = parseDate(today); renderLedger();
@@ -361,7 +365,7 @@ $('delete').addEventListener('click',() => {
 });
 $('date').addEventListener('change',() => { $('date-label').textContent = $('date').value; });
 $('cancel').addEventListener('click',() => $('editor').close());
-$('add').addEventListener('click',() => { $('quick-form').scrollIntoView({block:'start'}); $('quick-amount').focus(); });
+$('add').addEventListener('click',() => openEditor());
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click',() => { tab = b.dataset.tab; render(); window.scrollTo(0,0); }));
 document.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click',() => { period = b.dataset.period; renderLedger(); }));
 $('prev').onclick = () => { anchor = shift(anchor,period,-1); renderLedger(); };
