@@ -17,9 +17,9 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=4">
   <link rel="icon" href="icon-192.png?v=4">
   <link rel="manifest" href="manifest.webmanifest?v=4">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <title>随手账</title>
-  <script src="app.js?v=5" defer></script>
+  <script src="app.js?v=7" defer></script>
 </head>
 <body>
   <svg class="icon-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -88,6 +88,7 @@
     <section id="settings" hidden>
       <div class="card"><h2>界面外观</h2><div id="appearances" class="segments" aria-label="界面外观"></div></div>
       <div class="card" id="theme-card"><h2>主题颜色</h2><div id="themes" class="themes"></div></div>
+      <div class="card"><h2>记账分类</h2><p class="muted compact">自定义分类名称，点分类可以修改或删除。</p><div id="manage-categories"></div><button type="button" id="new-category" class="text-button">＋ 添加分类</button></div>
       <div class="card"><h2>常用账单</h2><p class="muted compact">保存常买的项目。记账时可以修改金额。</p><div id="manage-templates"></div><button id="new-template" class="text-button">＋ 添加常用账单</button></div>
       <div class="card"><h2>本地备份</h2><p class="muted">账单保存在当前浏览器的本地存储中。清除网站数据可能导致账单丢失，请定期备份。</p>
         <div class="actions"><button id="export">导出备份</button><button id="import">恢复备份</button></div>
@@ -113,6 +114,20 @@
       <details><summary>日期 <span id="date-label"></span></summary><input id="date" type="date" required aria-label="账单日期"></details>
       <p id="form-error" class="error" role="alert" hidden></p>
       <button id="delete" type="button" class="danger" hidden>删除这笔账单</button>
+    </form>
+  </dialog>
+  <dialog id="category-editor">
+    <form id="category-form">
+      <div class="dialog-head"><button type="button" id="category-cancel" class="text-button">取消</button><strong id="category-title">添加分类</strong><button class="text-button" type="submit">保存</button></div>
+      <label for="category-name">分类名称</label><input id="category-name" maxlength="16" placeholder="例如 宠物" required>
+      <p id="category-error" class="error" role="alert" hidden></p>
+      <button id="category-delete" type="button" class="danger" hidden>删除分类</button>
+      <div id="category-delete-panel" hidden>
+        <p id="category-delete-info" class="muted compact"></p>
+        <div id="category-replace-wrap" hidden><label for="category-replace">替换为</label><select id="category-replace"></select></div>
+        <button type="button" id="category-confirm-delete" class="danger">确认删除分类</button>
+        <button type="button" id="category-keep" class="text-button">取消删除</button>
+      </div>
     </form>
   </dialog>
   <dialog id="template-editor">

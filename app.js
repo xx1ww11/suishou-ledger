@@ -1,9 +1,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const categories = [
+const defaultCategories = [
   ['餐饮','#e67550'],['交通','#438bd1'],['购物','#9866c5'],['居家','#36a07e'],
   ['娱乐','#d65b95'],['医疗','#319eae'],['学习','#b88b37'],['其他','#79838f']
 ];
+const categoryList = () => data.categories || defaultCategories;
 const kittyColors = ['#dc779c','#a78acb','#d65791','#e7a58e','#aa72ad','#85a3c4','#d4a64e','#a2959e'];
 const themes = [
   ['黑白','#242424','#e8e8e8'],['青绿','#16765f','#e2f2ec'],['海蓝','#2863bd','#e4edff'],
@@ -14,7 +15,8 @@ const systemDark = matchMedia('(prefers-color-scheme: dark)');
 function normalizeData(obj) {
   const legacy = !obj.appearance;
   return {...obj, appearance:obj.appearance || 'light',
-    theme:legacy && obj.theme === '青绿' ? '黑白' : obj.theme, templates:obj.templates || []};
+    theme:legacy && obj.theme === '青绿' ? '黑白' : obj.theme, templates:obj.templates || [],
+    categories:obj.categories || defaultCategories.map(c => [...c])};
 }
 const key = 'suishou-ledger-v1:' + new URL('.', location.href).pathname;
 let data = {version:1, theme:'黑白', appearance:'light', expenses:[], templates:[]};
@@ -61,8 +63,8 @@ function title(d,p) {
 const money = cents => '¥' + (cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const sum = items => items.reduce((n,e) => n+e.cents,0);
 const color = name => {
-  const index = categories.findIndex(c => c[0] === name);
-  return data.appearance === 'kitty' ? kittyColors[index] : categories[index][1];
+  const list = categoryList(), index = list.findIndex(c => c[0] === name);
+  return data.appearance === 'kitty' ? kittyColors[Math.max(0,index) % kittyColors.length] : (list[index]?.[1] || '#79838f');
 };
 function parseMoney(s) {
   s = s.trim();
@@ -74,11 +76,19 @@ function parseMoney(s) {
 function validData(obj) {
   if (!obj || obj.version !== 1 || !themes.some(t => t[0] === obj.theme) || !Array.isArray(obj.expenses)) return false;
   if (obj.appearance !== undefined && !appearances.some(a => a[0] === obj.appearance)) return false;
+  const categories = obj.categories === undefined ? defaultCategories : obj.categories;
+  const names = new Set();
+  if (!Array.isArray(categories) || !categories.length || !categories.every(c => {
+    if (!Array.isArray(c) || c.length !== 2 || typeof c[0] !== 'string' || !c[0].trim() ||
+        c[0] !== c[0].trim() || c[0].length > 16 || names.has(c[0]) ||
+        typeof c[1] !== 'string' || !/^#[0-9a-f]{6}$/i.test(c[1])) return false;
+    names.add(c[0]); return true;
+  })) return false;
   const ids = new Set();
   const expensesValid = obj.expenses.every(e => {
     if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) ||
         !Number.isSafeInteger(e.cents) || e.cents <= 0 || e.cents > 9999999999 ||
-        !categories.some(c => c[0] === e.category) || typeof e.note !== 'string' || e.note.length > 500 || !parseDate(e.date)) return false;
+        !names.has(e.category) || typeof e.note !== 'string' || e.note.length > 500 || !parseDate(e.date)) return false;
     ids.add(e.id); return true;
   });
   if (!expensesValid || (obj.templates !== undefined && !Array.isArray(obj.templates))) return false;
@@ -87,7 +97,7 @@ function validData(obj) {
     if (!t || typeof t.id !== 'string' || !t.id || templateIds.has(t.id) ||
         typeof t.name !== 'string' || !t.name.trim() || t.name.length > 30 ||
         !Number.isSafeInteger(t.cents) || t.cents <= 0 || t.cents > 9999999999 ||
-        !categories.some(c => c[0] === t.category) || typeof t.note !== 'string' || t.note.length > 500) return false;
+        !names.has(t.category) || typeof t.note !== 'string' || t.note.length > 500) return false;
     templateIds.add(t.id); return true;
   });
 }
@@ -96,7 +106,9 @@ function commit(next) {
   if (!writable) { error('本地数据无法读取，已暂停写入。请先保留原网站数据。'); return false; }
   try {
     localStorage.setItem(key, JSON.stringify(next));
-    data = next; $('error').hidden = true; render(); return true;
+    data = next;
+    if (!categoryList().some(c => c[0] === quickCategory)) quickCategory = null;
+    $('error').hidden = true; render(); return true;
   } catch (_) { error('保存失败，请检查浏览器的本地存储空间。'); return false; }
 }
 try {
@@ -152,7 +164,7 @@ function renderStats() {
   $('stat-title').textContent = title(statMonth,'month'); $('stat-total').textContent = money(total);
   const area = $('chart-area'); area.replaceChildren();
   if (!total) { area.append(el('p','empty','本月暂无支出。')); return; }
-  const totals = categories.map(([name]) => ({name,c:color(name),cents:sum(items.filter(e => e.category === name))}))
+  const totals = categoryList().map(([name]) => ({name,c:color(name),cents:sum(items.filter(e => e.category === name))}))
     .filter(x => x.cents > 0).sort((a,b) => b.cents-a.cents);
   let pos = 0;
   const parts = totals.map(x => { const from = pos; pos += x.cents/total*100; return `${x.c} ${from}% ${pos}%`; });
@@ -182,6 +194,13 @@ function renderSettings() {
     b.prepend(dot); b.setAttribute('aria-pressed',data.theme === name);
     b.addEventListener('click',() => commit({...data,theme:name})); area.append(b);
   });
+  const categorySettings = $('manage-categories'); categorySettings.replaceChildren();
+  categoryList().forEach(([name]) => {
+    const b = el('button','expense'), dot = el('span','badge');
+    b.type = 'button'; dot.style.setProperty('--c',color(name));
+    b.append(dot,el('span','description',name),el('span','muted','编辑 ›'));
+    b.onclick = () => openCategory(name); categorySettings.append(b);
+  });
   const list = $('manage-templates'); list.replaceChildren();
   if (!data.templates.length) list.append(el('p','muted compact','还没有常用账单。'));
   data.templates.forEach(t => {
@@ -196,7 +215,7 @@ function recentEntries() {
 }
 function renderQuickCategories() {
   const box = $('quick-categories'); box.replaceChildren();
-  categories.forEach(([name]) => {
+  categoryList().forEach(([name]) => {
     const b = el('button','',name); b.type = 'button';
     b.setAttribute('aria-pressed',quickCategory === name);
     b.onclick = () => { quickCategory = name; renderQuickCategories(); };
@@ -269,11 +288,11 @@ function render() {
   document.querySelectorAll('[data-tab]').forEach(b => {
     if (b.dataset.tab === tab) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
-  renderLedger(); renderStats(); renderSettings(); renderToday(); renderQuickChoices();
+  renderLedger(); renderStats(); renderSettings(); renderToday(); renderQuickCategories(); renderQuickChoices();
 }
 function renderCategories() {
   const box = $('categories'); box.replaceChildren();
-  categories.forEach(([name]) => {
+  categoryList().forEach(([name]) => {
     const b = el('button','',name); b.type = 'button'; b.setAttribute('aria-pressed',chosen === name);
     b.addEventListener('click',() => { chosen = name; renderCategories(); }); box.append(b);
   });
@@ -306,6 +325,75 @@ $('quick-form').addEventListener('submit',event => {
 $('save-template').onclick = () => {
   const draft = quickDraft(); if (draft) openTemplate(null,draft);
 };
+let editingCategory = null;
+function openCategory(name = null) {
+  editingCategory = name;
+  $('category-title').textContent = name ? '编辑分类' : '添加分类';
+  $('category-name').value = name || '';
+  $('category-error').hidden = true;
+  $('category-delete').hidden = !name;
+  $('category-delete-panel').hidden = true;
+  $('category-editor').showModal();
+}
+function categoryError(message) {
+  $('category-error').textContent = message; $('category-error').hidden = false;
+}
+$('new-category').onclick = () => openCategory();
+$('category-cancel').onclick = () => $('category-editor').close();
+$('category-form').addEventListener('submit',event => {
+  event.preventDefault();
+  const name = $('category-name').value.trim(), list = categoryList();
+  if (!name || name.length > 16) { categoryError('请输入 1 至 16 个字符的分类名称。'); return; }
+  if (list.some(c => c[0] === name && c[0] !== editingCategory)) {
+    categoryError('这个分类名称已经存在。'); return;
+  }
+  const old = editingCategory, wasSelected = quickCategory === old;
+  let categories, expenses = data.expenses, templates = data.templates;
+  if (old) {
+    categories = list.map(([n,c]) => [n === old ? name : n,c]);
+    expenses = expenses.map(e => e.category === old ? {...e,category:name} : e);
+    templates = templates.map(t => t.category === old ? {...t,category:name} : t);
+  } else {
+    const palette = defaultCategories.map(c => c[1]);
+    const nextColor = palette.find(c => !list.some(item => item[1] === c)) || palette[list.length % palette.length];
+    categories = [...list,[name,nextColor]];
+  }
+  if (commit({...data,categories,expenses,templates})) {
+    if (old && wasSelected) { quickCategory = name; renderQuickCategories(); }
+    $('category-editor').close();
+  }
+});
+$('category-delete').onclick = () => {
+  const list = categoryList();
+  if (list.length <= 1) { categoryError('至少保留一个分类。'); return; }
+  const count = data.expenses.filter(e => e.category === editingCategory).length;
+  const templates = data.templates.filter(t => t.category === editingCategory).length;
+  const used = count + templates > 0;
+  $('category-error').hidden = true;
+  $('category-delete-info').textContent = used
+    ? `此分类用于 ${count} 笔账单和 ${templates} 条常用账单。请选择替代分类，删除后会一起修改。`
+    : '此分类尚未使用，确定删除吗？';
+  $('category-replace-wrap').hidden = !used;
+  const select = $('category-replace'); select.replaceChildren();
+  const placeholder = el('option','','请选择替代分类'); placeholder.value = ''; select.append(placeholder);
+  list.filter(c => c[0] !== editingCategory).forEach(([name]) => {
+    const opt = el('option','',name); opt.value = name; select.append(opt);
+  });
+  $('category-delete-panel').hidden = false;
+};
+$('category-keep').onclick = () => { $('category-delete-panel').hidden = true; $('category-error').hidden = true; };
+$('category-confirm-delete').onclick = () => {
+  const old = editingCategory, list = categoryList(), replacement = $('category-replace').value;
+  if (!old || list.length <= 1 || !list.some(c => c[0] === old)) return;
+  const used = data.expenses.some(e => e.category === old) || data.templates.some(t => t.category === old);
+  if (used && (!replacement || replacement === old || !list.some(c => c[0] === replacement))) {
+    categoryError('请选择替代分类。'); return;
+  }
+  const categories = list.filter(c => c[0] !== old);
+  const expenses = data.expenses.map(e => e.category === old ? {...e,category:replacement} : e);
+  const templates = data.templates.map(t => t.category === old ? {...t,category:replacement} : t);
+  if (commit({...data,categories,expenses,templates})) $('category-editor').close();
+};
 function openTemplate(template = null,draft = null) {
   editingTemplate = template;
   const item = template || draft;
@@ -314,7 +402,7 @@ function openTemplate(template = null,draft = null) {
   $('template-note').value = item ? item.note : '';
   const select = $('template-category'); select.replaceChildren();
   const placeholder = el('option','','请选择分类'); placeholder.value = ''; select.append(placeholder);
-  categories.forEach(([name]) => { const opt = el('option','',name); opt.value = name; select.append(opt); });
+  categoryList().forEach(([name]) => { const opt = el('option','',name); opt.value = name; select.append(opt); });
   select.value = item ? item.category : '';
   $('template-delete').hidden = !template; $('template-error').hidden = true;
   $('template-editor').showModal();

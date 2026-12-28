@@ -84,6 +84,9 @@ legend { padding:0 }
 .categories button[aria-pressed=true],.themes button[aria-pressed=true],.segments button[aria-pressed=true] {
   border-color:var(--selection); background:var(--selected-bg); color:var(--ink); font-weight:650;
 }
+.categories button { min-width:0; overflow-wrap:anywhere }
+#manage-categories .description { overflow-wrap:anywhere }
+#category-delete-panel { margin-top:10px; border-top:1px solid var(--line); padding-top:8px }
 .themes { grid-template-columns:repeat(5,minmax(0,1fr)) }
 #appearances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
 #appearances button { min-height:42px }
